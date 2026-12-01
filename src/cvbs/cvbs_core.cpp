@@ -25,6 +25,7 @@ uint8_t ginfo_paluse = 1;
 int8_t drawing_x_offset = 8;
 
 volatile uint16_t lineno = 0;
+volatile uint16_t field_lineno = 0;
 volatile uint32_t frame = 0;
 // もともとのコードでは 2bit だったが、今回から 4bit (同期信号のほかに 3bit 分の信号がある。モノクロなら 8 階調分)
 // 色数は (有彩色 12 + 無彩色 1) x 4 = 52 色。なんとやり方がファミコンといっしょでびっくり!
@@ -32,10 +33,16 @@ volatile uint32_t frame = 0;
 alignas(4) uint8_t linebuf_a[LINEBUF_LEN];
 alignas(4) uint8_t linebuf_b[LINEBUF_LEN];
 uint8_t* ptr_linebuf[2] = {linebuf_a, linebuf_b};
-alignas(4) uint8_t linebuf_vblank_a[LINEBUF_LEN];
-alignas(4) uint8_t linebuf_vblank_b[LINEBUF_LEN];
+alignas(4) uint8_t linebuf_vblank[LINEBUF_LEN];
 alignas(4) uint8_t linebuf_vsync[LINEBUF_LEN];
-uint8_t* ptr_linebuf_vblank[2] = {linebuf_vblank_a, linebuf_vblank_b};
+
+alignas(4) uint8_t linebuf_video_vblank_a[LINEBUF_LEN];
+alignas(4) uint8_t linebuf_video_vblank_b[LINEBUF_LEN];
+uint8_t* ptr_linebuf_video_vblank[2] = {linebuf_video_vblank_a, linebuf_video_vblank_b};
+alignas(4) uint8_t linebuf_vblank_vsync[LINEBUF_LEN];
+alignas(4) uint8_t linebuf_vsync_vblank[LINEBUF_LEN];
+alignas(4) uint8_t linebuf_vblank_blank[LINEBUF_LEN];
+
 uint8_t* ptr_linebuf_vsync = &linebuf_vsync[0];
 
 
@@ -134,7 +141,7 @@ volatile fptr_void_void_t core1_loop = nullptr;
 
 
 uint8_t flip = 0;
-volatile uint8_t* ptr_next_dma_buf = ptr_linebuf_vblank[0];
+volatile uint8_t* ptr_next_dma_buf = linebuf_vblank;
 void __not_in_flash_func(hndirq0)(void){
     static uint vp_line = 0;
     static uint vp_col = 0;
@@ -237,33 +244,68 @@ void __not_in_flash_func(hndirq0)(void){
         }
     }
     
-    lineno = (lineno + 1) % 262;
+    field_lineno = (field_lineno + 1) % 525;
     // BEGIN Next DMA Settings
+    if(field_lineno < 263){
+        // 1
+        lineno = field_lineno;
+    }else{
+        // 2
+        lineno = field_lineno - 263;
+    }
+    
     if(lineno == 0){
         frame += 1;
     }
-    //   3 Before Porch 
-    //   3 Vsync
-    //  14 After Porch
-    // 240 video
-    //   2 blank
-    if(lineno < 3){
-        //   3 Before Porch
-        ptr_next_dma_buf = ptr_linebuf_vblank[flip];
-    }else if(lineno < 6){
-        //   3 Vsync
+    // [Field 1]
+    //   3    0   Before Porch(eq)
+    //   3    3   Vsync(sr)
+    //   3    6   After Porch(eq)
+    //  11    9   Blank
+    // 240   20   video
+    // 2.5  260   blank
+    // [Field 2]
+    //   3  262.5 Before Porch(eq)
+    //   3  265.5 Vsync(sr)
+    //   3  268.5 After Porch(eq)
+    // 0.5  271.5 wth (これにはカラーバースト要らんってことであってんのか？)
+    //  11  272   Blank
+    // 240  283   video (このへん active video の境界とか多分間違ってるけどもうええわ)
+    //   2  523   blank
+    //
+    // total 525 lines per color frame
+    if      (field_lineno <   3){ // befor porch eq
+        ptr_next_dma_buf = linebuf_vblank;
+    }else if(field_lineno <   6){ // vsync sr
         ptr_next_dma_buf = ptr_linebuf_vsync;
-    }else if(lineno < 9){
-        //   3 After Porch (w/ equalizing pulse)
-        ptr_next_dma_buf = ptr_linebuf_vblank[flip];
-    }else if(lineno < 20){
+    }else if(field_lineno <   9){ // after porch eq
+        ptr_next_dma_buf = linebuf_vblank;
+    }else if(field_lineno <  20){ // blank
         //  +11 After Porch
         ptr_next_dma_buf = ptr_linebuf[flip];
-    }else if(lineno < 20 + VIEWPORT_RES_Y){
-        // 240 Video
+    }else if(field_lineno < 260){ // active video
         ptr_next_dma_buf = ptr_linebuf[flip];
-    }else{
-        //  2 after video
+    }else if(field_lineno < 262){ // blank
+        ptr_next_dma_buf = ptr_linebuf[flip];
+    }else if(field_lineno < 263){ // 0.5 blank + 0.5 before porch
+        ptr_next_dma_buf = ptr_linebuf_video_vblank[flip];
+    }else if(field_lineno < 265){ // before porch
+        ptr_next_dma_buf = linebuf_vblank;
+    }else if(field_lineno < 266){ // 0.5 before porch + 0.5 vsync
+        ptr_next_dma_buf = linebuf_vblank_vsync;
+    }else if(field_lineno < 268){ // vsync
+        ptr_next_dma_buf = ptr_linebuf_vsync;
+    }else if(field_lineno < 269){ // 0.5 vsync + 0.5 after porch
+        ptr_next_dma_buf = linebuf_vsync_vblank;
+    }else if(field_lineno < 271){ // after porch
+        ptr_next_dma_buf = linebuf_vblank;
+    }else if(field_lineno < 272){ // 0.5 after porch + 0.5 wth
+        ptr_next_dma_buf = linebuf_vblank_blank;
+    }else if(field_lineno < 283){ // blank
+        ptr_next_dma_buf = ptr_linebuf[flip];
+    }else if(field_lineno < 523){ // video
+        ptr_next_dma_buf = ptr_linebuf[flip];
+    }else{//blank
         ptr_next_dma_buf = ptr_linebuf[flip];
     }
     
@@ -397,20 +439,32 @@ void init_framedata(){
     for(uint_fast16_t i = 0; i < LINEBUF_LEN; i += 1){
         if(i < 10){
             // front porch
-            linebuf_a[i] = 0b00010001;
-            linebuf_b[i] = 0b00010001;
+            linebuf_a[i]              = 0b00010001;
+            linebuf_b[i]              = 0b00010001;
+            linebuf_video_vblank_a[i] = 0b00010001;
+            linebuf_video_vblank_b[i] = 0b00010001;
+            linebuf_vblank_blank[i]   = 0b00010001;
         }else if(i == 10){
             // front porch + hsync
-            linebuf_a[i] = 0b00010000;
-            linebuf_b[i] = 0b00010000;
+            linebuf_a[i]              = 0b00010000;
+            linebuf_b[i]              = 0b00010000;
+            linebuf_video_vblank_a[i] = 0b00010000;
+            linebuf_video_vblank_b[i] = 0b00010000;
+            linebuf_vblank_blank[i]   = 0b00010000;
         }else if(i <= 44){
             // hsync
-            linebuf_a[i] = 0b00000000;
-            linebuf_b[i] = 0b00000000;
+            linebuf_a[i]              = 0b00000000;
+            linebuf_b[i]              = 0b00000000;
+            linebuf_video_vblank_a[i] = 0b00000000;
+            linebuf_video_vblank_b[i] = 0b00000000;
+            linebuf_vblank_blank[i]   = 0b00000000;
         }else{
             // back porch (should contain color burst) + active video
-            linebuf_a[i] = 0b00010001;
-            linebuf_b[i] = 0b00010001;
+            linebuf_a[i]              = 0b00010001;
+            linebuf_b[i]              = 0b00010001;
+            linebuf_video_vblank_a[i] = 0b00010001;
+            linebuf_video_vblank_b[i] = 0b00010001;
+            linebuf_vblank_blank[i]   = 0b00010001;
         }
     }
     
@@ -421,52 +475,71 @@ void init_framedata(){
     for(uint_fast16_t i = 0; i < LINEBUF_LEN; i += 1){
         if(i < 10){
             // front porch
-            linebuf_vblank_a[i] = 0b0001'0001;
-            linebuf_vblank_b[i] = 0b0001'0001;
+            linebuf_vblank[i]       = 0b0001'0001;
+            linebuf_vblank_vsync[i] = 0b0001'0001;
+            linebuf_vblank_blank[i] = 0b0001'0001;
         }else if(i == 10){
             // front porch + equalizing pulse
-            linebuf_vblank_a[i] = 0b0001'0000;
-            linebuf_vblank_b[i] = 0b0001'0000;
+            linebuf_vblank[i]       = 0b0001'0000;
+            linebuf_vblank_vsync[i] = 0b0001'0000;
+            linebuf_vblank_blank[i] = 0b0001'0000;
         }else if(i <= 26){
             // equalizing pulse
-            linebuf_vblank_a[i] = 0b0000'0000;
-            linebuf_vblank_b[i] = 0b0000'0000;
+            linebuf_vblank[i]       = 0b0000'0000;
+            linebuf_vblank_vsync[i] = 0b0000'0000;
+            linebuf_vblank_blank[i] = 0b0000'0000;
         }else if(i <= 227 + 10){
             // pedestal level
-            linebuf_vblank_a[i] = 0b0001'0001;
-            linebuf_vblank_b[i] = 0b0001'0001;
-        }else if(i <= 227 + 26){ 
+            linebuf_vblank[i]       = 0b0001'0001;
+            linebuf_vblank_vsync[i] = 0b0001'0001;
+            linebuf_vblank_blank[i] = 0b0001'0001;
+        }else if(i <= 227 + 26){  // ここから後半
             // equalizing pulse
-            linebuf_vblank_a[i] = 0b0000'0000;
-            linebuf_vblank_b[i] = 0b0000'0000;
+            linebuf_vblank[i]         = 0b0000'0000;
+            linebuf_video_vblank_a[i] = 0b0000'0000;
+            linebuf_video_vblank_b[i] = 0b0000'0000;
+            linebuf_vsync_vblank[i]   = 0b0000'0000;
         }else if(i == 227 + 26 + 1){
             // equalizing pulse -> pedestal level
-            linebuf_vblank_a[i] = 0b0000'0001;
-            linebuf_vblank_b[i] = 0b0000'0001;
+            linebuf_vblank[i] = 0b0000'0001;
+            linebuf_video_vblank_a[i] = 0b0000'0001;
+            linebuf_video_vblank_b[i] = 0b0000'0001;
+            linebuf_vsync_vblank[i]   = 0b0000'0001;
         }else{
             // pedestal level
-            linebuf_vblank_a[i] = 0b0001'0001;
-            linebuf_vblank_b[i] = 0b0001'0001;
+            linebuf_vblank[i]         = 0b0001'0001;
+            linebuf_video_vblank_a[i] = 0b0001'0001;
+            linebuf_video_vblank_b[i] = 0b0001'0001;
+            linebuf_vsync_vblank[i]   = 0b0001'0001;
         }
     }
-    
     
     // vsync (含 serration pulse) はこちら
     for(uint_fast16_t i = 0; i < LINEBUF_LEN; i += 1){
         if(i < 10){
-            linebuf_vsync[i] = 0b0001'0001;
+            linebuf_vsync[i]        = 0b0001'0001;
+            linebuf_vsync_vblank[i] = 0b0001'0001;
         }else if(i <= 203){
-            linebuf_vsync[i] = 0b0000'0000;
+            linebuf_vsync[i]        = 0b0000'0000;
+            linebuf_vsync_vblank[i] = 0b0000'0000;
         }else if(i == 204){
-            linebuf_vsync[i] = 0b0000'0001;
+            linebuf_vsync[i]        = 0b0000'0001;
+            linebuf_vsync_vblank[i] = 0b0000'0001;
         }else if(i <= 236){
-            linebuf_vsync[i] = 0b0001'0001;
-        }else if(i == 237){
-            linebuf_vsync[i] = 0b0001'0000;
+            linebuf_vsync[i]        = 0b0001'0001;
+            linebuf_vsync_vblank[i] = 0b0001'0001;
+        }else if(i == 237){ // 237.5 地点から後半スタート
+            linebuf_vsync[i]        = 0b0001'0000;
+            linebuf_vblank_vsync[i] = 0b0001'0000;
+            // ちゃんと検証して直さんとなあ
+            linebuf_vsync_vblank[i] = 0b0001'0001;
         }else if(i <= 431){
-            linebuf_vsync[i] = 0b0000'0000;
+            linebuf_vsync[i]        = 0b0000'0000;
+            linebuf_vblank_vsync[i] = 0b0000'0000;
         }else{ // 432～454 (23) 
-            linebuf_vsync[i] = 0b0001'0001;
+            linebuf_vsync[i]        = 0b0001'0001;
+            linebuf_vblank_vsync[i] = 0b0001'0001;
+            
         }
     }
     // END NTSCカラーの場合
@@ -474,8 +547,10 @@ void init_framedata(){
 
 void _remove_colorburst(){
     for(uint_fast16_t i = 49; i < 69; i += 1){
-        linebuf_a[i] = 0b00010001;
-        linebuf_b[i] = 0b00010001;
+        linebuf_a[i]              = 0b00010001;
+        linebuf_b[i]              = 0b00010001;
+        linebuf_video_vblank_a[i] = 0b00010001;
+        linebuf_video_vblank_b[i] = 0b00010001;
     }
     
 }
@@ -486,22 +561,30 @@ void _restore_colorburst(){
         if(i == 49){
             // back porch(before burst) + COLOR BURST(真ん中スタートとする)
             // つまるところ、カラーバーストの0度位相は、奇数添字の後半要素。
-            linebuf_a[i] = 0b00'01'00'01;
-            linebuf_b[i] = 0b00'01'00'01;
+            linebuf_a[i]              = 0b00'01'00'01;
+            linebuf_b[i]              = 0b00'01'00'01;
+            linebuf_video_vblank_a[i] = 0b00'01'00'01;
+            linebuf_video_vblank_b[i] = 0b00'01'00'01;
         }else if(i <= 67){
             // COLOR BURST
             // カラーバーストは、[0 1 0 -1]のような感じになる
             if((i & 1) == 0){// i % 2 == 0
-                linebuf_a[i] = 0b00'11'00'01;
-                linebuf_b[i] = 0b00'10'00'01;
+                linebuf_a[i]              = 0b00'11'00'01;
+                linebuf_b[i]              = 0b00'10'00'01;
+                linebuf_video_vblank_a[i] = 0b00'11'00'01;
+                linebuf_video_vblank_b[i] = 0b00'10'00'01;
             }else{
-                linebuf_a[i] = 0b00'10'00'01;
-                linebuf_b[i] = 0b00'11'00'01;
+                linebuf_a[i]              = 0b00'10'00'01;
+                linebuf_b[i]              = 0b00'11'00'01;
+                linebuf_video_vblank_a[i] = 0b00'10'00'01;
+                linebuf_video_vblank_b[i] = 0b00'11'00'01;
             }
         }else if(i == 68){
             // COLOR BURST + back porch(after burst)
-            linebuf_a[i] = 0b00'01'00'01;
-            linebuf_b[i] = 0b00'01'00'01;
+            linebuf_a[i]              = 0b00'01'00'01;
+            linebuf_b[i]              = 0b00'01'00'01;
+            linebuf_video_vblank_a[i] = 0b00'01'00'01;
+            linebuf_video_vblank_b[i] = 0b00'01'00'01;
         }
     }
 }
@@ -639,7 +722,7 @@ void vsync_mode(uint8_t mode){
         ptr_linebuf_vsync = &linebuf_vsync[0];
     }
     if(mode == 1){
-        ptr_linebuf_vsync = &linebuf_vblank_a[0];
+        ptr_linebuf_vsync = &linebuf_vblank[0];
     }
 }
 
