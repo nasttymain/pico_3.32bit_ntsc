@@ -40,7 +40,9 @@ alignas(4) uint8_t linebuf_video_vblank_a[LINEBUF_LEN];
 alignas(4) uint8_t linebuf_video_vblank_b[LINEBUF_LEN];
 uint8_t* ptr_linebuf_video_vblank[2] = {linebuf_video_vblank_a, linebuf_video_vblank_b};
 alignas(4) uint8_t linebuf_vblank_vsync[LINEBUF_LEN];
+uint8_t* ptr_linebuf_vblank_vsync = &linebuf_vblank_vsync[0];
 alignas(4) uint8_t linebuf_vsync_vblank[LINEBUF_LEN];
+uint8_t* ptr_linebuf_vsync_vblank = &linebuf_vsync_vblank[0];
 alignas(4) uint8_t linebuf_vblank_blank[LINEBUF_LEN];
 
 uint8_t* ptr_linebuf_vsync = &linebuf_vsync[0];
@@ -60,6 +62,7 @@ uint cvbs_sm;
 dma_channel_config cvbs_dc;
 uint8_t current_color = 1;
 
+uint_fast32_t trans_linebuf_length;
 
 int16_t ginfo_cx = 0;
 int16_t ginfo_cy = 0;
@@ -292,11 +295,11 @@ void __not_in_flash_func(hndirq0)(void){
     }else if(field_lineno < 265){ // before porch
         ptr_next_dma_buf = linebuf_vblank;
     }else if(field_lineno < 266){ // 0.5 before porch + 0.5 vsync
-        ptr_next_dma_buf = linebuf_vblank_vsync;
+        ptr_next_dma_buf = ptr_linebuf_vblank_vsync;
     }else if(field_lineno < 268){ // vsync
         ptr_next_dma_buf = ptr_linebuf_vsync;
     }else if(field_lineno < 269){ // 0.5 vsync + 0.5 after porch
-        ptr_next_dma_buf = linebuf_vsync_vblank;
+        ptr_next_dma_buf = ptr_linebuf_vsync_vblank;
     }else if(field_lineno < 271){ // after porch
         ptr_next_dma_buf = linebuf_vblank;
     }else if(field_lineno < 272){ // 0.5 after porch + 0.5 wth
@@ -310,7 +313,7 @@ void __not_in_flash_func(hndirq0)(void){
     }
     
     dma_channel_set_read_addr(cvbs_dma_chan[prev_flip], ptr_next_dma_buf, false);
-    dma_channel_set_trans_count(cvbs_dma_chan[prev_flip], LINEBUF_LEN, false);
+    dma_channel_set_trans_count(cvbs_dma_chan[prev_flip], trans_linebuf_length, false);
     // END-- Next DMA Settings
 }
 
@@ -609,6 +612,8 @@ void setDisplayMode(uint16_t mode){
 }
 
 void init_dma(){
+    trans_linebuf_length = LINEBUF_LEN;
+    
     // PIO の設定
     set_sys_clock_khz(157500, true);
     
@@ -720,9 +725,13 @@ uint8_t __clrgraph_pattern(uint8_t clr_mode){
 void vsync_mode(uint8_t mode){
     if(mode == 0){
         ptr_linebuf_vsync = &linebuf_vsync[0];
+        ptr_linebuf_vblank_vsync = &linebuf_vblank_vsync[0];
+        ptr_linebuf_vsync_vblank = &linebuf_vsync_vblank[0];
     }
     if(mode == 1){
         ptr_linebuf_vsync = &linebuf_vblank[0];
+        ptr_linebuf_vblank_vsync = &linebuf_vblank[0];
+        ptr_linebuf_vsync_vblank = &linebuf_vblank[0];
     }
 }
 

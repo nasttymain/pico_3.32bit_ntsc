@@ -99,5 +99,7 @@ constexpr const uint16_t _display_size_y = VIEWPORT_RES_Y;
 constexpr const size_t FRAMEBUF_MEM_SIZE = 192 * DISP_RES_Y;
 extern uint8_t framebuf[FRAMEBUF_MEM_SIZE * 2];
 
+extern uint_fast32_t trans_linebuf_length;
+
 
 #endif
