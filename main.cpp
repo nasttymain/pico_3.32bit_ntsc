@@ -14,12 +14,12 @@
 
 uint8_t mode = 0;
 int modeframe = 0;
-constexpr const uint8_t maxmodes = 4;
+constexpr const uint8_t maxmodes = 5;
 void next_mode(){
     mode = (mode + 1) % maxmodes;
     modeframe = -1;
 }
-uint8_t modeskip[maxmodes] = {0, 0, 1, 1};
+uint8_t modeskip[maxmodes] = {0, 0, 1, 1, 0};
 
 constexpr const uint8_t test_ei[384] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 1, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 0, 0, 1, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 1, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 1, 2, 2, 1, 1, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 2, 1, 1, 0, 1, 2, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 1, 0, 0, 1, 2, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 2, 1, 0, 0, 0, 1, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 1, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0};
 
@@ -33,6 +33,13 @@ void frame_demo1();
 void frame_demo2();
 void frame_demo3();
 void frame_demo4();
+void frame_demo5();
+constexpr uint32_t DEMO5_COUNT = 1024;
+float   demo5_x [DEMO5_COUNT];
+float   demo5_y [DEMO5_COUNT];
+float   demo5_xs[DEMO5_COUNT];
+float   demo5_ys[DEMO5_COUNT];
+uint8_t demo5_c [DEMO5_COUNT];
 
 int main() {
     
@@ -94,6 +101,15 @@ void draw_by_core1(){
             }else{
                 frame_demo4();
             }
+        }else if(mode == 4){
+            if(modeskip[mode] != 0){
+                next_mode();
+            }else{
+                frame_demo5();
+            }
+        }else{
+            // invalid mode
+            next_mode();
         }
         
         // general
@@ -368,6 +384,92 @@ void frame_demo4(){
     }
     
     if(modeframe >= 1080){
+        next_mode();
+    }
+}
+
+
+void frame_demo5(){
+    if(modeframe == 0){
+        set_flip_mode(1);
+        setDisplayMode(SCREEN_FULLWIDTH_COLOR);
+    }
+    
+    if(modeframe <= 4){
+        clrgraph(1);
+        
+        pos((DISP_RES_X -  6 * 8) / 2, 64);
+        mes("準備中...");
+        pos((DISP_RES_X - 10 * 8) / 2, 64 + 8);
+        mes("Preparing!");
+        
+        if      (modeframe == 0){
+            for(uint i = 0; i < DEMO5_COUNT; i += 1){
+                demo5_x[i] = (float)(rand() % ((DISP_RES_X - 32) * 10)) / 10;
+            }
+        }else if(modeframe == 1){
+            for(uint i = 0; i < DEMO5_COUNT; i += 1){
+                demo5_y[i] = (float)(rand() % ((DISP_RES_Y - 32 - 8 - 128) * 10)) / 10 + 128;
+            }
+        }else if(modeframe == 2){
+            for(uint i = 0; i < DEMO5_COUNT; i += 1){
+                demo5_xs[i] = (float)(rand() % 41 - 20) / 10;
+            }
+        }else if(modeframe == 3){
+            for(uint i = 0; i < DEMO5_COUNT; i += 1){
+                demo5_ys[i] = (float)(rand() % 41 - 20) / 10;
+            }
+        }else if(modeframe == 4){
+            for(uint i = 0; i < DEMO5_COUNT; i += 1){
+                demo5_c[i] = rand() % 52;
+            }
+        }
+    }
+    
+    if(modeframe == 5){
+        clrgraph(1);
+    }
+     
+    if(modeframe >= 5){
+        clrgraph(1);
+        
+        for(uint i = 0; i < DEMO5_COUNT; i += 1){
+            demo5_x[i] += demo5_xs[i];
+            demo5_y[i] += demo5_ys[i];
+            
+            if(demo5_x[i] < 0){
+                demo5_x[i] = 0;
+            }
+            
+            if(demo5_x[i] > DISP_RES_X - 32){
+                demo5_x[i] = DISP_RES_X - 32;
+            }
+            
+            if(demo5_y[i] < 0){
+                demo5_y[i] = 0;
+            }
+            
+            if(demo5_y[i] > DISP_RES_Y - 32){
+                demo5_y[i] = DISP_RES_Y - 32;
+            }
+            
+            palcolor(demo5_c[i]);
+            boxf(demo5_x[i], demo5_y[i], demo5_x[i] + 32, demo5_y[i] + 32);
+        }
+        
+        palcolor(COLOR_BLACK);
+        font(nullptr, 16);
+        pos((DISP_RES_X - 39 * 8) / 2, 32);
+        mes("ダブルバッファ Double Buffering");
+        
+        font(nullptr, 8);
+        pos(32, 56);
+        mes("既定でバッファをメモリに2面分持ち、ダブルバッファリングができます。\n描画に時間がかかる場合でも、チラツキを起こさずに描けます。");
+        mes("The program has two screen buffers by \ndefault, and double buffering is supported. \nIt does not flicker if it spends much time\n to draw.");
+    }
+    
+    if(modeframe >= 60){
+        set_flip_mode(0);
         next_mode();
     }
 }
