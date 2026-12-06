@@ -14,12 +14,12 @@
 
 uint8_t mode = 0;
 int modeframe = 0;
-constexpr const uint8_t maxmodes = 5;
+constexpr const uint8_t maxmodes = 6;
 void next_mode(){
     mode = (mode + 1) % maxmodes;
     modeframe = -1;
 }
-uint8_t modeskip[maxmodes] = {0, 0, 1, 1, 0};
+uint8_t modeskip[maxmodes] = {0, 0, 0, 1, 1, 0};
 
 constexpr const uint8_t test_ei[384] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 1, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 0, 0, 1, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 1, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 1, 2, 2, 1, 1, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 2, 1, 1, 0, 1, 2, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 1, 0, 0, 1, 2, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 2, 1, 0, 0, 0, 1, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 1, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0};
 
@@ -29,6 +29,7 @@ void draw_by_core1();
 
 void frame_pointer();
 void frame_f_counter();
+void frame_demo0();
 void frame_demo1();
 void frame_demo2();
 void frame_demo3();
@@ -81,27 +82,33 @@ void draw_by_core1(){
             if(modeskip[mode] != 0){
                 next_mode();
             }else{
-                frame_demo1();
+                frame_demo0();
             }
         }else if(mode == 1){
             if(modeskip[mode] != 0){
                 next_mode();
             }else{
-                frame_demo2();
+                frame_demo1();
             }
         }else if(mode == 2){
             if(modeskip[mode] != 0){
                 next_mode();
             }else{
-                frame_demo3();
+                frame_demo2();
             }
         }else if(mode == 3){
             if(modeskip[mode] != 0){
                 next_mode();
             }else{
-                frame_demo4();
+                frame_demo3();
             }
         }else if(mode == 4){
+            if(modeskip[mode] != 0){
+                next_mode();
+            }else{
+                frame_demo4();
+            }
+        }else if(mode == 5){
             if(modeskip[mode] != 0){
                 next_mode();
             }else{
@@ -145,6 +152,27 @@ void frame_f_counter(){
     pos(192, 16);
     snprintf(s, sizeof(s), "mode %u", mode);
     mes(s);
+}
+
+void frame_demo0(){
+    if(modeframe == 0){
+        set_flip_mode(0);
+        setDisplayMode(SCREEN_FULLWIDTH_COLOR);
+        clrgraph(1);
+        
+        palcolor(COLOR_BLACK);
+        font("", 8);
+        pos((DISP_RES_X -  4 * 8) / 2, (DISP_RES_Y - 8) / 2);
+        mes("/\\\\/");
+        pos((DISP_RES_X -  4 * 8) / 2 + 1, (DISP_RES_Y - 8) / 2);
+        mes("/\\\\/");
+        pos((DISP_RES_X - 14 * 8) / 2, (DISP_RES_Y + 8) / 2);
+        mes("(C)2026 nastty");
+    }
+    
+    if(modeframe >= 300){
+        next_mode();
+    }
 }
 
 void frame_demo1(){
