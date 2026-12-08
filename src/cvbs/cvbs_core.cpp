@@ -88,7 +88,7 @@ void video_pointer_set(int16_t x, int16_t y, bool appear){
         mutex_exit(&video_pointer_mutex);
         return;
     }
-    video_pointer_line = 20 + y;
+    video_pointer_line = 19 + y;
     video_pointer_column = x + drawing_x_offset;
     video_pointer_appear = appear;
     mutex_exit(&video_pointer_mutex);
@@ -154,7 +154,7 @@ void __not_in_flash_func(hndirq0)(void){
     dma_channel_abort(cvbs_dma_chan[flip]);
 
     // マウスポインターだけは(座標値に)syncをかける。誤った場所に表示される・誤って表示される可能性こそあれどOFを起こしたり分裂したりすることは、最低限ない
-    if(lineno == 20){
+    if(lineno == 19){
         vp_line = video_pointer_line;
         vp_col  = video_pointer_column;
         vp_en   = video_pointer_appear;
