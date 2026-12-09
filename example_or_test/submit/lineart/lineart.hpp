@@ -11,8 +11,8 @@ namespace lineart{
         lines = 64;
         x[0] = 20;
         y[0] = 90;
-        x[1] = 160;
-        y[1] = 60;
+        x[1] = 156;
+        y[1] = 59;
         xs[0] = -4;
         ys[0] = -4;
         xs[1] = -4;
@@ -30,15 +30,19 @@ namespace lineart{
             y[i] += ys[i];
             if(x[i] <= 0 && xs[i] <= 0){
                 xs[i] = -xs[i];
+                x[i] = -x[i];
             }
             if(y[i] <= 0 && ys[i] <= 0){
                 ys[i] = -ys[i];
+                y[i] = -y[i];
             }
             if(x[i] >= VIEWPORT_RES_X && xs[i] >= 0){
                 xs[i] = -xs[i];
+                x[i] = 2 * VIEWPORT_RES_X - x[i];
             }
             if(y[i] >= VIEWPORT_RES_Y && ys[i] >= 0){
                 ys[i] = -ys[i];
+                y[i] = 2 * VIEWPORT_RES_Y - y[i];
             }
         }
 
